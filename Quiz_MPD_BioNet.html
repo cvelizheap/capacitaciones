@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quiz MPD &ndash; BioNet</title>
+  <!-- jsPDF para generación de PDF en el cliente, sin backend -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    /* ===== VARIABLES Y RESET ===== */
+    :root {
+      --orange:      #E8531A;
+      --orange-dark: #C03D0E;
+      --orange-light:#FF7A42;
+      --white:       #FFFFFF;
+      --gray-light:  #F5F5F5;
+      --gray-mid:    #E0E0E0;
+      --gray-text:   #444444;
+      --gray-sub:    #888888;
+      --green:       #2E9B4F;
+      --red:         #D63030;
+      --shadow:      0 2px 12px rgba(0,0,0,.10);
+      --radius:      10px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #F0F0F0;
+      color: var(--gray-text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ===== HEADER ===== */
+    header {
+      background: var(--white);
+      border-bottom: 4px solid var(--orange);
+      padding: 0 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 70px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.08);
+    }
+    .logo-area {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .logo-img { height: 48px; width: auto; display: block; }
+    .logo-sub  { font-size: 11px; color: var(--gray-sub); text-transform: uppercase; letter-spacing: 1px; }
+    .header-badge {
+      background: var(--orange-light);
+      color: var(--white);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 14px;
+      border-radius: 20px;
+      text-transform: uppercase;
+      letter-spacing: .8px;
+    }
+
+    /* ===== MAIN CONTAINER ===== */
+    main {
+      flex: 1;
+      max-width: 820px;
+      width: 100%;
+      margin: 36px auto 0;
+      padding: 0 16px 60px;
+    }
+
+    /* ===== CARD ===== */
+    .card {
+      background: var(--white);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 36px 40px;
+      margin-bottom: 24px;
+    }
+    .card h2 {
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--orange-dark);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .card h2 .icon { font-size: 22px; }
+    .card .subtitle {
+      font-size: 13px;
+      color: var(--gray-sub);
+      margin-bottom: 24px;
+    }
+
+    /* ===== FORM IDENTIFICACIÓN ===== */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group.full { grid-column: 1 / -1; }
+    label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--gray-text);
+    }
+    label span.req { color: var(--orange); }
+    input, select {
+      padding: 10px 14px;
+      border: 1.5px solid var(--gray-mid);
+      border-radius: 7px;
+      font-size: 14px;
+      font-family: inherit;
+      color: var(--gray-text);
+      transition: border-color .2s;
+      background: var(--white);
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--orange);
+    }
+    .field-error {
+      font-size: 12px;
+      color: var(--red);
+      display: none;
+    }
+    .field-error.show { display: block; }
+
+    /* ===== PROGRESS ===== */
+    .progress-bar-wrap {
+      background: var(--gray-mid);
+      border-radius: 20px;
+      height: 8px;
+      overflow: hidden;
+      margin-bottom: 6px;
+    }
+    .progress-bar {
+      background: var(--orange);
+      height: 100%;
+      border-radius: 20px;
+      width: 0%;
+      transition: width .4s ease;
+    }
+    .progress-label {
+      font-size: 12px;
+      color: var(--gray-sub);
+      text-align: right;
+    }
+
+    /* ===== PREGUNTAS ===== */
+    .question-card {
+      background: var(--white);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 28px 36px;
+      margin-bottom: 20px;
+      border-left: 4px solid var(--orange-light);
+      transition: border-color .2s;
+    }
+    .question-card.answered { border-left-color: var(--orange); }
+    .q-header {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .q-num {
+      background: var(--orange);
+      color: var(--white);
+      font-size: 13px;
+      font-weight: 700;
+      min-width: 32px; height: 32px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .q-tag {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .8px;
+      padding: 3px 10px;
+      border-radius: 12px;
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+    .q-tag.mpd  { background: #FFF0E8; color: var(--orange-dark); }
+    .q-tag.inf  { background: #E8F0FF; color: #2255AA; }
+    .q-text {
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.5;
+      color: #333;
+    }
+    .options { display: flex; flex-direction: column; gap: 10px; }
+    .option-label {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 16px;
+      border: 1.5px solid var(--gray-mid);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+    .option-label:hover { border-color: var(--orange-light); background: #FFF6F2; }
+    .option-label input[type="radio"] { margin-top: 3px; accent-color: var(--orange); flex-shrink: 0; }
+
+    /* ===== BOTONES ===== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 28px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background .2s, transform .1s;
+      text-decoration: none;
+    }
+    .btn:active { transform: scale(.98); }
+    .btn-primary { background: var(--orange); color: var(--white); }
+    .btn-primary:hover { background: var(--orange-dark); }
+    .btn-outline {
+      background: transparent;
+      color: var(--orange);
+      border: 2px solid var(--orange);
+    }
+    .btn-outline:hover { background: #FFF0E8; }
+    .btn-green  { background: var(--green); color: var(--white); }
+    .btn-green:hover { background: #237A3E; }
+    .btn-mail   { background: #1A5DC8; color: var(--white); }
+    .btn-mail:hover { background: #154BA0; }
+
+    .actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 28px;
+    }
+
+    /* ===== RESULTADOS ===== */
+    #section-results { display: none; }
+    .score-box {
+      text-align: center;
+      padding: 32px 24px;
+      border-radius: var(--radius);
+      margin-bottom: 24px;
+    }
+    .score-box.aprobado  { background: #EEF9F2; border: 2px solid var(--green); }
+    .score-box.reprobado { background: #FFF0F0; border: 2px solid var(--red); }
+    .score-num {
+      font-size: 64px;
+      font-weight: 800;
+      line-height: 1;
+    }
+    .score-box.aprobado  .score-num { color: var(--green); }
+    .score-box.reprobado .score-num { color: var(--red); }
+    .score-label { font-size: 18px; font-weight: 600; margin-top: 8px; }
+    .score-sub   { font-size: 13px; color: var(--gray-sub); margin-top: 6px; }
+
+    .review-item {
+      border-radius: 8px;
+      padding: 18px 20px;
+      margin-bottom: 14px;
+      border-left: 4px solid;
+    }
+    .review-item.correct   { background: #EEF9F2; border-color: var(--green); }
+    .review-item.incorrect { background: #FFF0F0; border-color: var(--red); }
+    .review-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .review-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 12px;
+    }
+    .review-item.correct   .review-badge { background: var(--green); color: #fff; }
+    .review-item.incorrect .review-badge { background: var(--red);   color: #fff; }
+    .review-q  { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+    .review-a  { font-size: 13px; }
+    .review-a .label { font-weight: 600; }
+    .review-a .val-correct   { color: var(--green); }
+    .review-a .val-incorrect { color: var(--red); }
+    .review-exp {
+      font-size: 12.5px;
+      color: #555;
+      margin-top: 8px;
+      padding: 8px 12px;
+      background: rgba(0,0,0,.04);
+      border-radius: 6px;
+      line-height: 1.5;
+    }
+
+    /* ===== SECCIONES ===== */
+    #section-id     { }
+    #section-quiz   { display: none; }
+    #section-results{ display: none; }
+
+    /* ===== FOOTER ===== */
+    footer {
+      background: var(--gray-text);
+      color: #ccc;
+      text-align: center;
+      font-size: 12px;
+      padding: 18px 24px;
+      margin-top: auto;
+    }
+    footer strong { color: var(--orange-light); }
+
+    /* ===== RESPONSIVE ===== */
+    @media (max-width: 600px) {
+      .card  { padding: 22px 18px; }
+      .question-card { padding: 20px 16px; }
+      .form-grid { grid-template-columns: 1fr; }
+      header { padding: 0 16px; }
+      .logo-sub { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ==============================
+     HEADER
+     ============================== -->
+<header>
+  <div class="logo-area">
+    <img src="data:image/jpeg;base64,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" alt="BioNet" class="logo-img">
+  </div>
+  <div class="header-badge">Quiz MPD 2026</div>
+</header>
+
+<!-- ==============================
+     MAIN
+     ============================== -->
+<main>
+
+  <!-- ===== SECCIÓN 1: IDENTIFICACIÓN ===== -->
+  <section id="section-id">
+    <div class="card">
+      <h2><span class="icon">&#128100;</span> Identificaci&oacute;n del Colaborador</h2>
+      <p class="subtitle">Completa todos los campos antes de iniciar el quiz.</p>
+
+      <div class="form-grid">
+        <!-- Nombre -->
+        <div class="form-group full">
+          <label for="inp-nombre">Nombre completo <span class="req">*</span></label>
+          <input type="text" id="inp-nombre" placeholder="Ej: Ricardo Lobos Basills" maxlength="100">
+          <span class="field-error" id="err-nombre">Ingresa tu nombre completo.</span>
+        </div>
+        <!-- RUT -->
+        <div class="form-group">
+          <label for="inp-rut">RUT chileno <span class="req">*</span></label>
+          <input type="text" id="inp-rut" placeholder="Ej: 12.345.678-9" maxlength="13">
+          <span class="field-error" id="err-rut">RUT inv&aacute;lido. Verifica el d&iacute;gito verificador.</span>
+        </div>
+        <!-- Fecha -->
+        <div class="form-group">
+          <label for="inp-fecha">Fecha de rend&iacute;ci&oacute;n <span class="req">*</span></label>
+          <input type="date" id="inp-fecha">
+          <script>
+          (function(){
+            var h=new Date();
+            var mm=String(h.getMonth()+1).padStart(2,"0");
+            var dd=String(h.getDate()).padStart(2,"0");
+            document.getElementById("inp-fecha").value=h.getFullYear()+"-"+mm+"-"+dd;
+          })();
+          </script>
+          <span class="field-error" id="err-fecha">Selecciona la fecha.</span>
+        </div>
+        <!-- Zona -->
+        <div class="form-group">
+          <label for="inp-zona">Zona <span class="req">*</span></label>
+          <select id="inp-zona" onchange="filtrarAreas()">
+            <option value="">-- Selecciona zona --</option>
+          </select>
+        </div>
+        <!-- Área -->
+        <div class="form-group">
+          <label for="inp-area">&Aacute;rea <span class="req">*</span></label>
+          <select id="inp-area" onchange="filtrarSucursales()" disabled>
+            <option value="">-- Selecciona &aacute;rea --</option>
+          </select>
+        </div>
+        <!-- Sucursal -->
+        <div class="form-group full">
+          <label for="inp-sucursal">Sucursal <span class="req">*</span></label>
+          <select id="inp-sucursal" disabled>
+            <option value="">-- Selecciona sucursal --</option>
+          </select>
+          <span class="field-error" id="err-sucursal">Selecciona tu sucursal.</span>
+        </div>
+      </div>
+
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="iniciarQuiz()">&#9654;&#65038; Iniciar Quiz</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== SECCIÓN 2: QUIZ ===== -->
+  <section id="section-quiz">
+    <div class="card" style="padding: 24px 36px;">
+      <h2><span class="icon">&#128203;</span> Evaluaci&oacute;n MPD &ndash; Ley 20.393 &amp; Ley 21.459</h2>
+      <p class="subtitle">Selecciona la alternativa correcta para cada pregunta. Responde todas antes de evaluar.</p>
+      <div class="progress-bar-wrap"><div class="progress-bar" id="progress-bar"></div></div>
+      <div class="progress-label" id="progress-label">0 / 10 respondidas</div>
+    </div>
+
+    <div id="quiz-container"></div>
+
+    <div class="actions-row">
+      <button class="btn btn-primary" onclick="evaluarQuiz()">&#10003; Evaluar Quiz</button>
+      <button class="btn btn-outline" onclick="reiniciar()">&#8635; Reiniciar</button>
+    </div>
+  </section>
+
+  <!-- ===== SECCIÓN 3: RESULTADOS ===== -->
+  <section id="section-results">
+    <div class="card">
+      <h2><span class="icon">&#127941;</span> Resultado de la Evaluaci&oacute;n</h2>
+      <div id="score-box-container"></div>
+    </div>
+
+    <div class="card">
+      <h2><span class="icon">&#128270;</span> Revisi&oacute;n Detallada</h2>
+      <p class="subtitle">Revisa cada pregunta: qu&eacute; respondiste y por qu&eacute; las incorrectas estaban mal.</p>
+      <div id="review-container"></div>
+    </div>
+
+    <div class="actions-row">
+      <button class="btn btn-green"  onclick="descargarPDF()">&#8595; Descargar PDF</button>
+      <!--
+        NOTA TÉCNICA:
+        El protocolo mailto: NO permite adjuntar archivos automáticamente
+        por restricciones de seguridad del navegador.
+        El usuario debe descargar el PDF primero y adjuntarlo manualmente al correo.
+      -->
+      <button class="btn btn-mail" onclick="enviarCorreo()">&#9993; Enviar Correo</button>
+      <button class="btn btn-outline" onclick="reiniciar()">&#8635; Nueva Evaluaci&oacute;n</button>
+    </div>
+    <p style="font-size:12px; color:var(--gray-sub); margin-top:10px;">
+      <strong>Nota:</strong> Por restricciones de seguridad del navegador, el PDF NO puede adjuntarse autom&aacute;ticamente al correo.
+      Descarga el PDF primero y adjúntalo manualmente al mensaje.
+    </p>
+  </section>
+
+</main>
+
+<!-- ==============================
+     FOOTER
+     ============================== -->
+<footer>
+  <strong>BioNet Laboratorio Cl&iacute;nico</strong> &mdash;
+  Evaluaci&oacute;n Modelo de Prevenci&oacute;n de Delitos &mdash; Ley 20.393 | Ley 21.595 | Ley 21.459 &mdash;
+  Uso interno, confidencial.
+</footer>
+
+<!-- ==============================
+     JAVASCRIPT
+     ============================== -->
+<script>
+/* ============================================================
+   DATOS DE SUCURSALES BioNet (Zona > Área > Sucursal)
+   ============================================================ */
+const SUCURSALES = [
+  ["Region Metropolitana","Administracion Central","Departamento de Abastecimiento"],
+  ["Region Metropolitana","Administracion Central","Direcci\u00f3n M\u00e9dica Nacional"],
+  ["Region Metropolitana","Administracion Central","Gerencia Administraci\u00f3n y Finanzas"],
+  ["Region Metropolitana","Administracion Central","Gerencia Comercial"],
+  ["Region Metropolitana","Administracion Central","Gerencia de Personas"],
+  ["Region Metropolitana","Administracion Central","Gerencia de Sucursales"],
+  ["Region Metropolitana","Administracion Central","Gerencia General"],
+  ["Region Metropolitana","Administracion Central","Sub Gerencia Control de Gestion"],
+  ["Region Metropolitana","Administracion Central","Sub Gerencia de Procesos y TI"],
+  ["Region Metropolitana","Centro Procesamiento Clinica Indisa","Cl\u00ednica Indisa Ambulatorio"],
+  ["Region Metropolitana","Centro Procesamiento Clinica Indisa","CM Indisa (Los Espa\u00f1oles)"],
+  ["Region Metropolitana","Centro Procesamiento Clinica Indisa","Indisa Los Conquistadores"],
+  ["Region Metropolitana","Centro Procesamiento Clinica Indisa","Lab Cl\u00ednica Indisa Hospitalizados"],
+  ["Region Metropolitana","Centro Procesamiento Maip\u00fa","Laboratorio Indisa Maip\u00fa"],
+  ["Region Metropolitana","Centro Procesamiento Maip\u00fa","TM Indisa Maip\u00fa"],
+  ["Region Metropolitana","Centro Procesamiento Santiago","Laboratorio Santiago"],
+  ["Region Metropolitana","Centro Procesamiento Santiago","TM BioNet Vitacura"],
+  ["Region Metropolitana","Centro Procesamiento Santiago","TM CEM Las Condes"],
+  ["Region Metropolitana","Centro Procesamiento Santiago","TM Cerro Colorado"],
+  ["Region Metropolitana","Centro Procesamiento Santiago","TM CM Isapre Fundaci\u00f3n"],
+  ["Region Metropolitana","Centro Procesamiento Santiago","TM CM Plaza Baquedano"],
+  ["Region Metropolitana","Centro Procesamiento Santiago","TM La Araucana Melipilla"],
+  ["Region Metropolitana","Centro Procesamiento Santiago","TM La Araucana Merced"],
+  ["Region Metropolitana","Centro Procesamiento Santiago","TM La Araucana San Antonio"],
+  ["Region Metropolitana","Centro Procesamiento Santiago","TM La Dehesa"],
+  ["Region Metropolitana","Centro Procesamiento Santiago","TM La Florida"],
+  ["Region Metropolitana","Centro Procesamiento Santiago","TM Maip\u00fa"],
+  ["Region Metropolitana","Centro Procesamiento Santiago","TM \u00d1u\u00f1oa"],
+  ["Region Metropolitana","Centro Procesamiento Santiago","TM Providencia"],
+  ["Region Metropolitana","Centro Procesamiento Santiago","TM Puente Alto"],
+  ["Region Metropolitana","Centro Procesamiento Santiago","TM San Bernardo"],
+  ["Region Metropolitana","Centro Procesamiento Santiago","TM San Miguel"],
+  ["Region Metropolitana","Centro Procesamiento Santiago","TM SEL HT"],
+  ["Region Metropolitana","Centro Procesamiento Santiago","TM SEL Las Condes"],
+  ["Region Metropolitana","Centro Procesamiento Santiago","TM Sel Providencia"],
+  ["Zona Austral","Centro Procesamiento Puerto Montt","Laboratorio Puerto Montt"],
+  ["Zona Austral","Centro Procesamiento Puerto Montt","TM Achs Puerto Montt"],
+  ["Zona Austral","Centro Procesamiento Puerto Montt","TM Castro"],
+  ["Zona Austral","Centro Procesamiento Puerto Montt","TM Clinica Chiloe Castro"],
+  ["Zona Austral","Centro Procesamiento Puerto Montt","TM Puerto Montt"],
+  ["Zona Austral","Centro Procesamiento Puerto Montt","TM Puerto Montt Parque Industrial"],
+  ["Zona Austral","Centro Procesamiento Puerto Montt","TM Puerto Varas"],
+  ["Zona Austral","Centro Procesamiento Puerto Montt","TM Puerto Varas MED"],
+  ["Zona Austral","Centro Procesamiento Valdivia","Laboratorio Valdivia"],
+  ["Zona Austral","Centro Procesamiento Valdivia","TM Osorno Centro"],
+  ["Zona Austral","Centro Procesamiento Valdivia","TM Osorno CM Medyrad"],
+  ["Zona Austral","Centro Procesamiento Valdivia","TM Osorno Phillipi"],
+  ["Zona Austral","Centro Procesamiento Valdivia","TM Valdivia"],
+  ["Zona Austral","Centro Procesamiento Valdivia","TM Valdivia Alemania"],
+  ["Zona Centro","Centro Procesamiento Los Andes","Laboratorio Los Andes"],
+  ["Zona Centro","Centro Procesamiento Los Andes","TM Achs Los Andes"],
+  ["Zona Centro","Centro Procesamiento Los Andes","TM CEO L\u00e1ser Los Andes"],
+  ["Zona Centro","Centro Procesamiento Los Andes","TM SSP Medical Los Andes"],
+  ["Zona Centro","Centro Procesamiento Rancagua","Laboratorio Rancagua"],
+  ["Zona Centro","Centro Procesamiento Rancagua","TM Achs Rancagua"],
+  ["Zona Centro","Centro Procesamiento Rancagua","TM Rancagua"],
+  ["Zona Centro","Centro Procesamiento Rancagua","TM Rancagua Centro"],
+  ["Zona Centro","Centro Procesamiento Rancagua","TM Rengo"],
+  ["Zona Centro","Centro Procesamiento Talca","Laboratorio Talca"],
+  ["Zona Centro","Centro Procesamiento Talca","TM Curic\u00f3"],
+  ["Zona Centro","Centro Procesamiento Talca","TM La Araucana Talca"],
+  ["Zona Centro","Centro Procesamiento Talca","TM Talca Centro"],
+  ["Zona Centro","Centro Procesamiento Talca","TM Talca Plaza"],
+  ["Zona Centro","Centro Procesamiento Vi\u00f1a Del Mar","Laboratorio Vi\u00f1a del Mar"],
+  ["Zona Centro","Centro Procesamiento Vi\u00f1a Del Mar","TM Achs Vi\u00f1a del Mar"],
+  ["Zona Centro","Centro Procesamiento Vi\u00f1a Del Mar","TM La Araucana Quillota"],
+  ["Zona Centro","Centro Procesamiento Vi\u00f1a Del Mar","TM Vi\u00f1a del Mar"],
+  ["Zona Norte Chico","Centro Procesamiento Copap\u00f3","Laboratorio Copap\u00f3"],
+  ["Zona Norte Chico","Centro Procesamiento Copap\u00f3","TM Achs Copap\u00f3"],
+  ["Zona Norte Chico","Centro Procesamiento Copap\u00f3","TM Copap\u00f3"],
+  ["Zona Norte Chico","Centro Procesamiento Illapel","Laboratorio Illapel"],
+  ["Zona Norte Chico","Centro Procesamiento Illapel","TM Achs Illapel"],
+  ["Zona Norte Chico","Centro Procesamiento Illapel","TM Choapamed Illapel"],
+  ["Zona Norte Chico","Centro Procesamiento Illapel","TM CM As\u00eds Salamanca"],
+  ["Zona Norte Chico","Centro Procesamiento Illapel","TM CM Vida Plena Illapel"],
+  ["Zona Norte Chico","Centro Procesamiento La Serena","Laboratorio La Serena Estadio"],
+  ["Zona Norte Chico","Centro Procesamiento La Serena","TM Achs La Serena"],
+  ["Zona Norte Chico","Centro Procesamiento La Serena","TM Coquimbo"],
+  ["Zona Norte Chico","Centro Procesamiento La Serena","TM La Serena Cuatro Esquinas"],
+  ["Zona Norte Chico","Centro Procesamiento La Serena","TM La Serena Estadio"],
+  ["Zona Norte Chico","Centro Procesamiento Ovalle","Laboratorio Ovalle"],
+  ["Zona Norte Chico","Centro Procesamiento Ovalle","TM Ovalle"],
+  ["Zona Norte Chico","Centro Procesamiento Vallenar","Laboratorio Vallenar"],
+  ["Zona Norte Chico","Centro Procesamiento Vallenar","TM Vallenar"],
+  ["Zona Norte Grande","Centro Procesamiento Antofagasta","Laboratorio Antofagasta"],
+  ["Zona Norte Grande","Centro Procesamiento Antofagasta","TM Achs Antofagasta"],
+  ["Zona Norte Grande","Centro Procesamiento Antofagasta","TM Antofagasta Centro"],
+  ["Zona Norte Grande","Centro Procesamiento Antofagasta","TM Antofagasta CM Vilanco"],
+  ["Zona Norte Grande","Centro Procesamiento Antofagasta","TM Antofagasta Obelisco"],
+  ["Zona Norte Grande","Centro Procesamiento Antofagasta","TM Tocopilla"],
+  ["Zona Norte Grande","Centro Procesamiento Arica","Laboratorio Arica"],
+  ["Zona Norte Grande","Centro Procesamiento Arica","TM Achs Arica"],
+  ["Zona Norte Grande","Centro Procesamiento Arica","TM Arica"],
+  ["Zona Norte Grande","Centro Procesamiento Arica","TM CM FEMED Arica"],
+  ["Zona Norte Grande","Centro Procesamiento Calama","Laboratorio Calama"],
+  ["Zona Norte Grande","Centro Procesamiento Calama","TM Achs Calama"],
+  ["Zona Norte Grande","Centro Procesamiento Calama","TM Calama"],
+  ["Zona Norte Grande","Centro Procesamiento Iquique","Laboratorio Iquique"],
+  ["Zona Norte Grande","Centro Procesamiento Iquique","TM Achs Iquique"],
+  ["Zona Norte Grande","Centro Procesamiento Iquique","TM Iquique"],
+  ["Zona Sur","Centro Procesamiento Concepci\u00f3n","Laboratorio Concepci\u00f3n"],
+  ["Zona Sur","Centro Procesamiento Concepci\u00f3n","TM Achs Concepci\u00f3n"],
+  ["Zona Sur","Centro Procesamiento Concepci\u00f3n","TM Concepci\u00f3n"],
+  ["Zona Sur","Centro Procesamiento Concepci\u00f3n","TM La Araucana Chill\u00e1n"],
+  ["Zona Sur","Centro Procesamiento Concepci\u00f3n","TM La Araucana Concepci\u00f3n"],
+  ["Zona Sur","Centro Procesamiento Concepci\u00f3n","TM La Araucana Los Angeles"],
+  ["Zona Sur","Centro Procesamiento Concepci\u00f3n","TM Sel Arauco"],
+  ["Zona Sur","Centro Procesamiento Temuco","Laboratorio Temuco"],
+  ["Zona Sur","Centro Procesamiento Temuco","TM La Araucana Temuco"],
+  ["Zona Sur","Centro Procesamiento Temuco","TM Sel Temuco"],
+  ["Zona Sur","Centro Procesamiento Temuco","TM Temuco Bulnes"],
+  ["Zona Sur","Centro Procesamiento Temuco","TM Temuco Espa\u00f1a"]
+];
+
+/* Inicializar selector de Zonas al cargar la página */
+(function initZonas() {
+  var zonas = [];
+  SUCURSALES.forEach(function(row) {
+    if (zonas.indexOf(row[0]) === -1) zonas.push(row[0]);
+  });
+  var sel = document.getElementById("inp-zona");
+  zonas.forEach(function(z) {
+    var opt = document.createElement("option");
+    opt.value = z; opt.textContent = z;
+    sel.appendChild(opt);
+  });
+})();
+
+function filtrarAreas() {
+  var zona = document.getElementById("inp-zona").value;
+  var selArea = document.getElementById("inp-area");
+  var selSuc  = document.getElementById("inp-sucursal");
+
+  // Resetear área y sucursal
+  selArea.innerHTML = '<option value="">-- Selecciona \u00e1rea --</option>';
+  selSuc.innerHTML  = '<option value="">-- Selecciona sucursal --</option>';
+  selArea.disabled = !zona;
+  selSuc.disabled  = true;
+
+  if (!zona) return;
+  var areas = [];
+  SUCURSALES.forEach(function(row) {
+    if (row[0] === zona && areas.indexOf(row[1]) === -1) areas.push(row[1]);
+  });
+  areas.forEach(function(a) {
+    var opt = document.createElement("option");
+    opt.value = a; opt.textContent = a;
+    selArea.appendChild(opt);
+  });
+}
+
+function filtrarSucursales() {
+  var zona = document.getElementById("inp-zona").value;
+  var area = document.getElementById("inp-area").value;
+  var selSuc = document.getElementById("inp-sucursal");
+
+  selSuc.innerHTML = '<option value="">-- Selecciona sucursal --</option>';
+  selSuc.disabled  = !area;
+
+  if (!area) return;
+  SUCURSALES.forEach(function(row) {
+    if (row[0] === zona && row[1] === area) {
+      var opt = document.createElement("option");
+      opt.value = row[2]; opt.textContent = row[2];
+      selSuc.appendChild(opt);
+    }
+  });
+}
+
+/* ============================================================
+   DATOS DEL QUIZ
+   8 preguntas MPD / Ley 20.393 / Ley 21.595
+   2 preguntas Delitos Informáticos / Ley 21.459
+   Las respuestas correctas son 0-indexadas (a=0, b=1, c=2)
+   ============================================================ */
+const PREGUNTAS = [
+  // --- MPD / Ley 20.393 / 21.595 ---
+  {
+    tipo: "mpd",
+    texto: "¿Cuál es el objetivo principal de la Ley 20.393 y sus modificaciones recientes con la Ley 21.595?",
+    opciones: [
+      "Prevenir que actividades ilícitas afecten la estabilidad de las empresas y la economía.",
+      "Reducir los costos operativos de las empresas.",
+      "Promover el uso de nuevas tecnologías en los negocios."
+    ],
+    correcta: 0,
+    explicacion: "La Ley 20.393 establece la responsabilidad penal de las personas jurídicas para prevenir delitos como el lavado de activos, cohecho y financiamiento del terrorismo. La Ley 21.595 amplió su alcance para incluir nuevas categorías de delitos económicos que pueden afectar la estabilidad empresarial y económica."
+  },
+  {
+    tipo: "mpd",
+    texto: "¿Qué beneficio ofrece implementar un Modelo de Prevención del Delito (MPD) en una organización?",
+    opciones: [
+      "Aumentar los ingresos de la empresa.",
+      "Eximir de responsabilidad penal en caso de cometer algún delito.",
+      "Facilitar la contratación de personal externo."
+    ],
+    correcta: 1,
+    explicacion: "La Ley 20.393 establece que contar con un MPD certificado y debidamente implementado puede eximir o atenuar la responsabilidad penal de la persona jurídica, siempre que el delito no haya sido cometido con conocimiento de la dirección."
+  },
+  {
+    tipo: "mpd",
+    texto: "Menciona al menos tres categorías de delitos incluidas en las modificaciones de la Ley 21.595:",
+    opciones: [
+      "Delitos bursátiles, tributarios y ambientales.",
+      "Robo de identidad, espionaje industrial y plagio académico.",
+      "Contratos laborales, infracciones de tránsito y delitos menores."
+    ],
+    correcta: 0,
+    explicacion: "La Ley 21.595 (Ley de Delitos Económicos) incorporó al catálogo de delitos de la Ley 20.393 conductas como delitos tributarios, bursátiles, ambientales, entre otros, ampliando significativamente el ámbito de responsabilidad penal empresarial."
+  },
+  {
+    tipo: "mpd",
+    texto: "¿Qué herramientas se mencionan en el MPD para mitigar los riesgos de delitos dentro de la organización?",
+    opciones: [
+      "Evaluaciones de desempeño y encuestas de satisfacción.",
+      "Matriz de riesgo y mapas de calor.",
+      "Software de gestión de proyectos y sistemas de CRM."
+    ],
+    correcta: 1,
+    explicacion: "Las herramientas estándar de un MPD incluyen la Matriz de Riesgo (para identificar y cuantificar riesgos de delitos) y los Mapas de Calor (para visualizar y priorizar los riesgos según probabilidad e impacto), siendo estas herramientas fundamentales para la gestión preventiva."
+  },
+  {
+    tipo: "mpd",
+    texto: "¿Qué responsabilidades adicionales tienen las empresas según la Ley 21.595?",
+    opciones: [
+      "Implementar modelos más avanzados para prevenir delitos económicos.",
+      "Eliminar cualquier vínculo con otras empresas.",
+      "Incrementar las jornadas laborales de sus empleados."
+    ],
+    correcta: 0,
+    explicacion: "La Ley 21.595 exige que las empresas actualicen y refuercen sus MPD para cubrir el nuevo catálogo ampliado de delitos económicos, incluyendo la implementación de controles específicos para los nuevos ilícitos incorporados."
+  },
+  {
+    tipo: "mpd",
+    texto: "¿Cómo se clasifica la responsabilidad penal extendida bajo la Ley 20.393 y sus modificaciones?",
+    opciones: [
+      "Solo a directores y gerentes generales de la empresa.",
+      "A cualquier trabajador, proveedor o tercero que genere beneficios para la organización.",
+      "Exclusivamente a empresas multinacionales."
+    ],
+    correcta: 1,
+    explicacion: "La Ley 20.393 establece que la responsabilidad penal de la persona jurídica se configura cuando el delito es cometido por sus dueños, controladores, responsables, ejecutivos principales, representantes, o quienes actúen en su nombre y beneficio, incluyendo terceros y proveedores."
+  },
+  {
+    tipo: "mpd",
+    texto: "¿Por qué es importante la participación de todos los miembros de la organización en el MPD?",
+    opciones: [
+      "Porque cada miembro tiene un rol vital en la ejecución del plan preventivo.",
+      "Para cumplir con las normativas internacionales de recursos humanos.",
+      "Para reducir costos administrativos en los procesos internos."
+    ],
+    correcta: 0,
+    explicacion: "El MPD es efectivo solo cuando toda la organización lo conoce, lo aplica y lo respeta. Cada colaborador, sin importar su nivel, puede ser sujeto de responsabilidad penal o ser quien detecte y prevenga un ilícito, por lo que la participación activa de todos es fundamental."
+  },
+  {
+    tipo: "mpd",
+    texto: "¿Cuál es el rol del Encargado de Prevención de Delitos (EPD) dentro del Modelo de Prevención?",
+    opciones: [
+      "Realizar auditorías financieras externas de la empresa.",
+      "Supervisar el funcionamiento del MPD, reportar al directorio y proponer mejoras.",
+      "Contratar y despedir al personal involucrado en irregularidades."
+    ],
+    correcta: 1,
+    explicacion: "El Encargado de Prevención de Delitos (EPD) es el responsable de supervisar el correcto funcionamiento e implementación del MPD, informar periódicamente al directorio sobre su estado, y proponer ajustes cuando sea necesario para mantenerlo vigente y eficaz."
+  },
+  // --- Delitos Informáticos / Ley 21.459 ---
+  {
+    tipo: "informatico",
+    texto: "¿Qué acción constituye un delito de acceso ilícito según la Ley 21.459 en el contexto de BioNet?",
+    opciones: [
+      "Revisar resultados médicos usando la propia clave de acceso.",
+      "Usar credenciales de otro colaborador sin autorización para entrar al sistema.",
+      "Solicitar acceso formal al área de tecnología."
+    ],
+    correcta: 1,
+    explicacion: "La Ley 21.459 tipifica el acceso ilícito a sistemas informáticos como el ingreso sin autorización o usando credenciales ajenas. En BioNet, usar las claves de otro colaborador para acceder al sistema constituye este delito, independientemente del motivo."
+  },
+  {
+    tipo: "informatico",
+    texto: "¿Cuál de las siguientes conductas podría ser considerada falsificación informática según la Ley 21.459?",
+    opciones: [
+      "Eliminar un resultado de examen con errores para rehacerlo correctamente.",
+      "Alterar deliberadamente los resultados de exámenes médicos para beneficiar a un tercero.",
+      "Informar al superior que hubo un error en el ingreso de datos."
+    ],
+    correcta: 1,
+    explicacion: "La Ley 21.459 tipifica la falsificación informática como la manipulación dolosa de datos en un sistema para producir datos no auténticos. Alterar deliberadamente resultados médicos en el sistema para beneficiar a terceros es un claro ejemplo de este delito, con graves consecuencias legales y clínicas."
+  }
+];
+
+/* ============================================================
+   ESTADO GLOBAL
+   ============================================================ */
+let userData    = {};
+let respuestas  = new Array(PREGUNTAS.length).fill(null);
+let evaluado    = false;
+
+/* ============================================================
+   VALIDACIÓN RUT CHILENO
+   ============================================================ */
+function validarRut(rut) {
+  // Acepta formatos: 12345678-9 | 12.345.678-9 | 123456789
+  rut = rut.replace(/\./g,"").replace(/-/g,"").trim().toUpperCase();
+  if (rut.length < 2) return false;
+  const dv  = rut.slice(-1);
+  const num = parseInt(rut.slice(0,-1), 10);
+  if (isNaN(num)) return false;
+  // Cálculo módulo 11
+  let suma = 0, mul = 2;
+  let n = num;
+  while (n > 0) {
+    suma += (n % 10) * mul;
+    n = Math.floor(n / 10);
+    mul = mul === 7 ? 2 : mul + 1;
+  }
+  const resto = 11 - (suma % 11);
+  let dvEsperado = "";
+  if (resto === 11) dvEsperado = "0";
+  else if (resto === 10) dvEsperado = "K";
+  else dvEsperado = String(resto);
+  return dv === dvEsperado;
+}
+
+/* Formatear RUT mientras escribe */
+document.getElementById("inp-rut").addEventListener("input", function() {
+  let val = this.value.replace(/[^0-9kK]/g,"");
+  if (val.length > 1) {
+    val = val.slice(0,-1).replace(/(\d)(?=(\d{3})+(?!\d))/g,"$1.") + "-" + val.slice(-1).toUpperCase();
+  }
+  this.value = val;
+});
+
+/* ============================================================
+   INICIAR QUIZ
+   ============================================================ */
+function iniciarQuiz() {
+  const nombre   = document.getElementById("inp-nombre").value.trim();
+  const rut      = document.getElementById("inp-rut").value.trim();
+  const fecha    = document.getElementById("inp-fecha").value;
+  const zona     = document.getElementById("inp-zona").value;
+  const area     = document.getElementById("inp-area").value;
+  const sucursal = document.getElementById("inp-sucursal").value;
+
+  let ok = true;
+
+  // Validar nombre
+  if (!nombre || nombre.length < 3) {
+    document.getElementById("err-nombre").classList.add("show"); ok = false;
+  } else {
+    document.getElementById("err-nombre").classList.remove("show");
+  }
+  // Validar RUT
+  if (!validarRut(rut)) {
+    document.getElementById("err-rut").classList.add("show"); ok = false;
+  } else {
+    document.getElementById("err-rut").classList.remove("show");
+  }
+  // Validar fecha
+  if (!fecha) {
+    document.getElementById("err-fecha").classList.add("show"); ok = false;
+  } else {
+    document.getElementById("err-fecha").classList.remove("show");
+  }
+  // Validar sucursal (requiere los tres niveles)
+  if (!zona || !area || !sucursal) {
+    document.getElementById("err-sucursal").classList.add("show"); ok = false;
+  } else {
+    document.getElementById("err-sucursal").classList.remove("show");
+  }
+
+  if (!ok) return;
+
+  // Formatear fecha
+  const partes = fecha.split("-");
+  const fechaFmt = partes[2] + "/" + partes[1] + "/" + partes[0];
+
+  userData = { nombre, rut, fecha: fechaFmt, zona, area, sucursal };
+
+  document.getElementById("section-id").style.display   = "none";
+  document.getElementById("section-quiz").style.display  = "block";
+  renderQuiz();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+/* ============================================================
+   RENDER QUIZ
+   ============================================================ */
+function renderQuiz() {
+  const cont = document.getElementById("quiz-container");
+  cont.innerHTML = "";
+
+  PREGUNTAS.forEach(function(p, i) {
+    const tipoLabel = p.tipo === "mpd" ? "MPD / Ley 20.393" : "Delitos Inform\u00e1ticos / Ley 21.459";
+    const tipoClass = p.tipo === "mpd" ? "mpd" : "inf";
+
+    let opcionesHTML = "";
+    p.opciones.forEach(function(op, j) {
+      const letra = ["a","b","c"][j];
+      opcionesHTML += `
+        <label class="option-label" id="lbl-${i}-${j}">
+          <input type="radio" name="q${i}" value="${j}" onchange="marcarRespuesta(${i},${j})">
+          <span><strong>${letra})</strong> ${op}</span>
+        </label>`;
+    });
+
+    cont.innerHTML += `
+      <div class="question-card" id="qcard-${i}">
+        <div class="q-header">
+          <div class="q-num">${i+1}</div>
+          <div class="q-text">${p.texto}</div>
+          <span class="q-tag ${tipoClass}">${tipoLabel}</span>
+        </div>
+        <div class="options">${opcionesHTML}</div>
+      </div>`;
+  });
+}
+
+function marcarRespuesta(pregIdx, opIdx) {
+  respuestas[pregIdx] = opIdx;
+  document.getElementById("qcard-" + pregIdx).classList.add("answered");
+  actualizarProgreso();
+}
+
+function actualizarProgreso() {
+  const respondidas = respuestas.filter(function(r){ return r !== null; }).length;
+  const pct = Math.round((respondidas / PREGUNTAS.length) * 100);
+  document.getElementById("progress-bar").style.width  = pct + "%";
+  document.getElementById("progress-label").textContent = respondidas + " / " + PREGUNTAS.length + " respondidas";
+}
+
+/* ============================================================
+   EVALUAR QUIZ
+   ============================================================ */
+function evaluarQuiz() {
+  // Verificar que todo esté respondido
+  const noRespondidas = respuestas.filter(function(r){ return r === null; }).length;
+  if (noRespondidas > 0) {
+    alert("Por favor responde todas las " + PREGUNTAS.length + " preguntas antes de evaluar.\nFaltan " + noRespondidas + " respuesta(s).");
+    return;
+  }
+
+  evaluado = true;
+  let correctas = 0;
+
+  // Contar puntaje
+  PREGUNTAS.forEach(function(p, i) {
+    if (respuestas[i] === p.correcta) correctas++;
+  });
+
+  const pct = Math.round((correctas / PREGUNTAS.length) * 100);
+  const aprobado = pct >= 70;
+
+  // Score box
+  const scoreHTML = `
+    <div class="score-box ${aprobado ? 'aprobado' : 'reprobado'}">
+      <div class="score-num">${pct}%</div>
+      <div class="score-label">${aprobado ? '&#10003; Aprobado' : '&#10007; No aprobado'}</div>
+      <div class="score-sub">${correctas} de ${PREGUNTAS.length} respuestas correctas &mdash; M&iacute;nimo de aprobaci&oacute;n: 70%</div>
+      <div class="score-sub" style="margin-top:6px;">
+        <strong>${userData.nombre}</strong> | ${userData.zona} &rsaquo; ${userData.area} &rsaquo; ${userData.sucursal} | ${userData.fecha}
+      </div>
+    </div>`;
+  document.getElementById("score-box-container").innerHTML = scoreHTML;
+
+  // Revisión detallada
+  const reviewCont = document.getElementById("review-container");
+  reviewCont.innerHTML = "";
+  PREGUNTAS.forEach(function(p, i) {
+    const esCorrecta = respuestas[i] === p.correcta;
+    const letras = ["a","b","c"];
+    const claseItem = esCorrecta ? "correct" : "incorrect";
+    const badge     = esCorrecta ? "Correcta &#10003;" : "Incorrecta &#10007;";
+    const respUser  = letras[respuestas[i]] + ") " + p.opciones[respuestas[i]];
+    const respCorr  = letras[p.correcta]    + ") " + p.opciones[p.correcta];
+
+    let html = `
+      <div class="review-item ${claseItem}">
+        <div class="review-header">
+          <span class="review-badge">${badge}</span>
+          <span style="font-size:12px;color:var(--gray-sub);">Pregunta ${i+1}</span>
+        </div>
+        <div class="review-q">${p.texto}</div>
+        <div class="review-a">
+          <span class="label">Tu respuesta: </span>
+          <span class="${esCorrecta ? 'val-correct' : 'val-incorrect'}">${respUser}</span>
+        </div>`;
+    if (!esCorrecta) {
+      html += `
+        <div class="review-a" style="margin-top:4px;">
+          <span class="label">Respuesta correcta: </span>
+          <span class="val-correct">${respCorr}</span>
+        </div>
+        <div class="review-exp">&#128221; ${p.explicacion}</div>`;
+    }
+    html += `</div>`;
+    reviewCont.innerHTML += html;
+  });
+
+  // Mostrar sección resultados
+  document.getElementById("section-quiz").style.display    = "none";
+  document.getElementById("section-results").style.display = "block";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+/* ============================================================
+   REINICIAR
+   ============================================================ */
+function reiniciar() {
+  respuestas = new Array(PREGUNTAS.length).fill(null);
+  evaluado   = false;
+  document.getElementById("section-quiz").style.display    = "none";
+  document.getElementById("section-results").style.display = "none";
+  document.getElementById("section-id").style.display      = "block";
+  // Limpiar campos
+  ["inp-nombre","inp-rut","inp-fecha"].forEach(function(id){
+    document.getElementById(id).value = "";
+  });
+  document.getElementById("inp-zona").value    = "";
+  var selArea = document.getElementById("inp-area");
+  selArea.innerHTML = '<option value="">-- Selecciona \u00e1rea --</option>';
+  selArea.disabled  = true;
+  var selSuc  = document.getElementById("inp-sucursal");
+  selSuc.innerHTML  = '<option value="">-- Selecciona sucursal --</option>';
+  selSuc.disabled   = true;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+/* ============================================================
+   GENERAR PDF
+   Usa jsPDF (cargado desde CDN)
+   ============================================================ */
+function descargarPDF() {
+  if (typeof window.jspdf === "undefined") {
+    alert("Error: la biblioteca jsPDF no está disponible. Verifica tu conexión a internet.");
+    return;
+  }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+
+  const ancho = 210;
+  const margenIzq  = 18;
+  const margenDer  = 192;
+  let y = 20;
+
+  // ---- Header ----
+  doc.setFillColor(232, 83, 26); // naranja BioNet
+  doc.rect(0, 0, ancho, 28, "F");
+  doc.setTextColor(255,255,255);
+  doc.setFont("helvetica","bold");
+  doc.setFontSize(18);
+  doc.text("BioNet Laboratorio Clínico", margenIzq, 12);
+  doc.setFontSize(10);
+  doc.setFont("helvetica","normal");
+  doc.text("Evaluación Modelo de Prevención de Delitos (MPD)", margenIzq, 20);
+  doc.text("Ley 20.393 | Ley 21.595 | Ley 21.459", margenIzq, 26);
+
+  y = 40;
+
+  // ---- Datos del colaborador ----
+  doc.setTextColor(40,40,40);
+  doc.setFont("helvetica","bold");
+  doc.setFontSize(12);
+  doc.text("Datos del Colaborador", margenIzq, y);
+  y += 6;
+  doc.setDrawColor(232, 83, 26);
+  doc.line(margenIzq, y, margenDer, y);
+  y += 7;
+
+  doc.setFont("helvetica","normal");
+  doc.setFontSize(10);
+  const campos = [
+    ["Nombre completo", userData.nombre],
+    ["RUT", userData.rut],
+    ["Zona", userData.zona],
+    ["\u00c1rea", userData.area],
+    ["Sucursal", userData.sucursal],
+    ["Fecha de rendici\u00f3n", userData.fecha]
+  ];
+  campos.forEach(function(c) {
+    doc.setFont("helvetica","bold");   doc.text(c[0] + ":", margenIzq, y);
+    doc.setFont("helvetica","normal"); doc.text(c[1], margenIzq + 45, y);
+    y += 6;
+  });
+
+  y += 4;
+
+  // ---- Puntaje ----
+  let correctas = 0;
+  PREGUNTAS.forEach(function(p,i){ if(respuestas[i]===p.correcta) correctas++; });
+  const pct     = Math.round((correctas / PREGUNTAS.length) * 100);
+  const aprobado = pct >= 70;
+
+  doc.setFont("helvetica","bold");
+  doc.setFontSize(13);
+  doc.text("Resultado de la Evaluación", margenIzq, y);
+  y += 6;
+  doc.setDrawColor(232, 83, 26);
+  doc.line(margenIzq, y, margenDer, y);
+  y += 8;
+
+  // Caja de puntaje
+  const cajaColor = aprobado ? [46,155,79] : [214,48,48];
+  doc.setFillColor(cajaColor[0], cajaColor[1], cajaColor[2]);
+  doc.roundedRect(margenIzq, y, 80, 20, 3, 3, "F");
+  doc.setTextColor(255,255,255);
+  doc.setFont("helvetica","bold");
+  doc.setFontSize(20);
+  doc.text(pct + "%", margenIzq + 12, y + 13);
+  doc.setFontSize(11);
+  doc.text(aprobado ? "APROBADO" : "NO APROBADO", margenIzq + 34, y + 9);
+  doc.setFontSize(9);
+  doc.text(correctas + " / " + PREGUNTAS.length + " correctas", margenIzq + 34, y + 16);
+
+  doc.setTextColor(40,40,40);
+  y += 28;
+
+  // ---- Revisión detallada ----
+  doc.setFont("helvetica","bold");
+  doc.setFontSize(12);
+  doc.text("Revisión Detallada", margenIzq, y);
+  y += 6;
+  doc.setDrawColor(232, 83, 26);
+  doc.line(margenIzq, y, margenDer, y);
+  y += 6;
+
+  const letras = ["a","b","c"];
+  PREGUNTAS.forEach(function(p, i) {
+    // Verificar espacio en página
+    if (y > 260) { doc.addPage(); y = 20; }
+
+    const esCorr = respuestas[i] === p.correcta;
+    const color  = esCorr ? [46,155,79] : [214,48,48];
+
+    // Número + estado
+    doc.setFillColor(color[0],color[1],color[2]);
+    doc.circle(margenIzq + 3, y + 2, 3.5, "F");
+    doc.setTextColor(255,255,255);
+    doc.setFont("helvetica","bold");
+    doc.setFontSize(8);
+    doc.text(String(i+1), margenIzq + 1.5, y + 3.8);
+
+    doc.setTextColor(40,40,40);
+    doc.setFont("helvetica","bold");
+    doc.setFontSize(9);
+    // Dividir pregunta si es muy larga
+    const lines = doc.splitTextToSize(p.texto, 155);
+    doc.text(lines, margenIzq + 9, y + 3);
+    y += lines.length * 4.5 + 2;
+
+    if (y > 260) { doc.addPage(); y = 20; }
+
+    doc.setFont("helvetica","normal");
+    doc.setFontSize(8.5);
+
+    // Respuesta del usuario
+    const respU = "Tu respuesta: " + letras[respuestas[i]] + ") " + p.opciones[respuestas[i]];
+    const linesU = doc.splitTextToSize(respU, 158);
+    doc.setTextColor(esCorr ? 46 : 180, esCorr ? 155 : 30, esCorr ? 79 : 30);
+    doc.text(linesU, margenIzq + 5, y);
+    y += linesU.length * 4 + 1;
+
+    if (!esCorr) {
+      if (y > 260) { doc.addPage(); y = 20; }
+      const respC = "Respuesta correcta: " + letras[p.correcta] + ") " + p.opciones[p.correcta];
+      const linesC = doc.splitTextToSize(respC, 158);
+      doc.setTextColor(46,155,79);
+      doc.text(linesC, margenIzq + 5, y);
+      y += linesC.length * 4 + 1;
+
+      if (y > 255) { doc.addPage(); y = 20; }
+      const expLines = doc.splitTextToSize("Explicación: " + p.explicacion, 158);
+      doc.setTextColor(100,100,100);
+      doc.text(expLines, margenIzq + 5, y);
+      y += expLines.length * 4 + 1;
+    }
+
+    doc.setDrawColor(220,220,220);
+    doc.line(margenIzq, y + 1, margenDer, y + 1);
+    y += 6;
+  });
+
+  // ---- Footer ----
+  const totalPags = doc.internal.getNumberOfPages();
+  for (let p = 1; p <= totalPags; p++) {
+    doc.setPage(p);
+    doc.setFillColor(68,68,68);
+    doc.rect(0, 285, 210, 12, "F");
+    doc.setTextColor(180,180,180);
+    doc.setFont("helvetica","normal");
+    doc.setFontSize(8);
+    doc.text("BioNet Laboratorio Clínico — Uso interno y confidencial — Pág. " + p + "/" + totalPags, margenIzq, 292);
+  }
+
+  // Guardar
+  const nombreArchivo = "Quiz_MPD_BioNet_" + userData.nombre.replace(/ /g,"_") + ".pdf";
+  doc.save(nombreArchivo);
+}
+
+/* ============================================================
+   ENVIAR CORREO (mailto)
+   NOTA TÉCNICA: El protocolo mailto: NO permite adjuntar archivos
+   automáticamente. Esto es una restricción de seguridad de todos
+   los navegadores modernos. El usuario debe adjuntar el PDF
+   manualmente después de descargarlo.
+   ============================================================ */
+function enviarCorreo() {
+  let correctas = 0;
+  PREGUNTAS.forEach(function(p,i){ if(respuestas[i]===p.correcta) correctas++; });
+  const pct     = Math.round((correctas / PREGUNTAS.length) * 100);
+  const aprobado = pct >= 70 ? "APROBADO" : "NO APROBADO";
+
+  const destinatario = "carlos.veliz@bionet.cl";
+  const asunto = encodeURIComponent("Resultado Quiz MPD BioNet");
+  const cuerpo = encodeURIComponent(
+    "Estimado/a equipo de Prevención de Delitos,\n\n" +
+    "Por medio del presente correo, adjunto los resultados de mi evaluación sobre el " +
+    "Modelo de Prevención de Delitos (MPD) de BioNet, conforme a la Ley 20.393, Ley 21.595 y Ley 21.459.\n\n" +
+    "=== DATOS DEL COLABORADOR ===\n" +
+    "Nombre:    " + userData.nombre + "\n" +
+    "RUT:       " + userData.rut + "\n" +
+    "Zona:      " + userData.zona + "\n" +
+    "\u00c1rea:      " + userData.area + "\n" +
+    "Sucursal:  " + userData.sucursal + "\n" +
+    "Fecha:     " + userData.fecha + "\n\n" +
+    "=== RESULTADO ===\n" +
+    "Puntaje:   " + pct + "%\n" +
+    "Estado:    " + aprobado + "\n" +
+    "Correctas: " + correctas + " de " + PREGUNTAS.length + "\n\n" +
+    "NOTA: Por restricciones de seguridad del navegador, el PDF no puede adjuntarse automáticamente. " +
+    "El archivo PDF descargado se adjunta de forma manual a este correo.\n\n" +
+    "Saludos cordiales,\n" +
+    userData.nombre
+  );
+
+  window.location.href = "mailto:" + destinatario + "?subject=" + asunto + "&body=" + cuerpo;
+}
+</script>
+</body>
+</html>
