@@ -1,0 +1,2 @@
+Este es la evaluación que se les envia a los colaboradores una vez han visto la presentación del MPD y se les pide que ejecuten este HTML y constesten sus preguntas para luego autoevaluar el cuestionario y enviarmelo por correo a mi cuenta y de esa manera yo garantizo y demuestro que el trabajador comprendió el tema.
+El problema es que al enviarlo dentro de loas correos de la red, considera al HTML como peligro y no deja ejecutarlo. Como podriamos manejar este tema de otra manera. a traves de esta URL por ejemplo, para eliminar este obstaculo?
